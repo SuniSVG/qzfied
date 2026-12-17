@@ -1,0 +1,6 @@
+{
+  "name": "QuizRoom",
+  "description": "Nền tảng quiz trực tiếp kiểu Kahoot dành cho khách, tích hợp AI tạo và kiểm định câu hỏi từ tài liệu, mã QR, bảng xếp hạng live và nhạc nền.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
