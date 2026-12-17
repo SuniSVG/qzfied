@@ -1,0 +1,14 @@
+# Render free web service: one long-running Node server (rooms are kept in memory).
+services:
+  - type: web
+    name: qxfied
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
+      - key: GEMINI_API_KEY
+        sync: false

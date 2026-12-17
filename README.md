@@ -1,20 +1,29 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# qxfied — quiz trực tiếp
 
-# Run and deploy your AI Studio app
+Next.js 15 + React 19. Chạy như **một server Node duy nhất** (phòng được giữ trong bộ nhớ của server, hết hạn sau 2 giờ không hoạt động).
 
-This contains everything you need to run your app locally.
+## Chạy trên máy
+```bash
+npm ci
+cp .env.example .env.local   # điền GEMINI_API_KEY
+npm run dev                   # http://localhost:3000
+```
 
-View your app in AI Studio: https://ai.studio/apps/f6e58125-3281-4071-9374-5d3f5ed96fe1
+## Kiểm tra trước khi deploy
+```bash
+npm run typecheck
+npm run build && npm start    # thử chế độ production
+```
 
-## Run Locally
+## Deploy miễn phí trên Render (khuyến nghị)
+1. Đẩy thư mục này lên một repo GitHub (public hoặc private).
+2. Vào https://render.com → **New → Blueprint** → chọn repo. Render đọc `render.yaml` tự động.
+3. Khi được hỏi `GEMINI_API_KEY`, dán khóa API (lấy miễn phí tại Google AI Studio). Có thể để trống nếu chỉ dùng bộ đề có sẵn.
+4. Bấm **Apply**. Sau khoảng 3–5 phút có URL dạng `https://qxfied.onrender.com`.
 
-**Prerequisites:**  Node.js
+Lưu ý gói free của Render: service tự ngủ sau ~15 phút không có truy cập; lần truy cập đầu sẽ chờ ~30–60 giây. Khi server khởi động lại, các phòng đang mở sẽ mất (đây là hành vi thiết kế, phòng vốn tạm thời).
 
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Cấu trúc
+- `app/` — trang (Next App Router) và API `app/api/rooms/*`, `app/api/quiz/*`
+- `lib/room-store.ts` — trạng thái phòng (bộ nhớ process), logic điểm số, bảng xếp hạng
+- `components/` — giao diện người chơi và host
