@@ -22,7 +22,8 @@ export async function POST(
     return NextResponse.json({ error: 'Dữ liệu không hợp lệ.' }, { status: 400 });
   }
 
-  return withRoomLock(code, async () => {
+  try {
+  return await withRoomLock(code, async () => {
     const room = await loadRoom(code);
     if (!room) {
       return NextResponse.json(
@@ -49,4 +50,9 @@ export async function POST(
       snapshot: result.snapshot,
     });
   });
+  } catch (err) {
+    console.error('[rooms/action] storage error:', err);
+    const message = err instanceof Error ? err.message : 'Không thể cập nhật phòng.';
+    return NextResponse.json({ error: message, code: 'STORAGE_ERROR' }, { status: 503 });
+  }
 }

@@ -20,7 +20,8 @@ export async function GET(
   const hostToken = req.headers.get('x-host-token') || '';
   const playerToken = req.headers.get('x-player-token') || '';
 
-  return withRoomLock(code, async () => {
+  try {
+  return await withRoomLock(code, async () => {
     const room = await loadRoom(code);
     if (!room) {
       return NextResponse.json(
@@ -78,4 +79,11 @@ export async function GET(
       snapshot: buildRoomSnapshot(room, role, playerId),
     });
   });
+  } catch (err) {
+    console.error('[rooms/state] storage error:', err);
+    return NextResponse.json(
+      { error: 'Không đọc được dữ liệu phòng từ máy chủ. Vui lòng tải lại trang.', code: 'STORAGE_ERROR' },
+      { status: 503 }
+    );
+  }
 }
