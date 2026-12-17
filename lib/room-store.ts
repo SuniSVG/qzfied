@@ -109,34 +109,41 @@ export function checkRateLimit(
   };
 }
 
-function isNetlifyBlobsAvailable(): boolean {
+const BLOB_STORE_NAME = 'quizroom-rooms';
+
+// On Netlify, serverless instances do NOT share /tmp or memory. A room created
+// on one instance is invisible to the others, so rooms must live in Netlify
+// Blobs there. Local dev falls back to /tmp + memory.
+function usesSharedStorage(): boolean {
   return Boolean(process.env.NETLIFY || process.env.NETLIFY_BLOBS_CONTEXT);
 }
 
 async function getNetlifyBlobStore() {
   const { getStore } = await import('@netlify/blobs');
-  return getStore({ name: 'quizroom-rooms', consistency: 'strong' });
+  return getStore({ name: BLOB_STORE_NAME, consistency: 'strong' });
 }
 
 export async function saveRoom(room: RoomRecord): Promise<void> {
   const code = room.code.toUpperCase();
   getGlobalStore().rooms.set(code, room);
 
-  if (isNetlifyBlobsAvailable()) {
+  if (usesSharedStorage()) {
     try {
       const store = await getNetlifyBlobStore();
       await store.setJSON(code, room);
-      return;
     } catch (err) {
-      console.warn('Netlify Blobs save fallback:', err);
+      // Do not silently fall back: players on other instances could never find the room.
+      console.error('[room-store] Failed to save room to Netlify Blobs:', err);
+      throw new Error('Không thể lưu phòng lên máy chủ. Vui lòng thử lại sau ít phút.');
     }
+    return;
   }
 
   try {
     await fs.mkdir(TMP_DIR, { recursive: true });
     await fs.writeFile(path.join(TMP_DIR, `${code}.json`), JSON.stringify(room), 'utf8');
   } catch {
-    // In-memory fallback already populated
+    // Local dev: in-memory copy is already populated
   }
 }
 
@@ -144,13 +151,14 @@ export async function deleteRoom(code: string): Promise<void> {
   const upper = code.toUpperCase();
   getGlobalStore().rooms.delete(upper);
 
-  if (isNetlifyBlobsAvailable()) {
+  if (usesSharedStorage()) {
     try {
       const store = await getNetlifyBlobStore();
       await store.delete(upper);
-    } catch {
-      // Ignore
+    } catch (err) {
+      console.warn('[room-store] Failed to delete room blob:', err);
     }
+    return;
   }
 
   try {
@@ -166,30 +174,21 @@ export async function loadRoom(code: string): Promise<RoomRecord | null> {
 
   let room: RoomRecord | null = null;
 
-  if (isNetlifyBlobsAvailable()) {
-    try {
-      const store = await getNetlifyBlobStore();
-      const data = (await store.get(upper, { type: 'json' })) as RoomRecord | null;
-      if (data) {
-        room = data;
-        getGlobalStore().rooms.set(upper, room);
-      }
-    } catch {
-      // Fall back to tmp/memory
-    }
-  }
-
-  if (!room) {
+  if (usesSharedStorage()) {
+    // Read straight from Blobs (no per-instance cache). A missing blob means the room does not exist.
+    const store = await getNetlifyBlobStore();
+    room = ((await store.get(upper, { type: 'json' })) as RoomRecord | null) ?? null;
+  } else {
     try {
       const raw = await fs.readFile(path.join(TMP_DIR, `${upper}.json`), 'utf8');
       room = JSON.parse(raw) as RoomRecord;
-      getGlobalStore().rooms.set(upper, room);
     } catch {
       room = getGlobalStore().rooms.get(upper) || null;
     }
   }
 
   if (!room) return null;
+  getGlobalStore().rooms.set(upper, room);
 
   // Enforce 2-hour inactivity TTL
   if (Date.now() - room.lastActivityAt > 2 * 60 * 60 * 1000) {
